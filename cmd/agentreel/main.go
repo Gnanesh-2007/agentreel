@@ -16,10 +16,14 @@ import (
 	"github.com/Gnanesh-2007/agentreel/internal/snapshot"
 )
 
-const version = "0.1.0"
+// version is set at build time for releases: go build -ldflags "-X main.version=0.1.2".
+// A plain `go build` reports "dev".
+var version = "dev"
 
-const usage = `agentreel ` + version + `
+// usage is the help text, headed by the version.
+func usage() string { return "agentreel " + version + "\n" + usageBody }
 
+const usageBody = `
 Usage:
   agentreel run [flags] -- <command...>        run a command, recording LLM calls and workspace snapshots
   agentreel steps [run-id|latest]              list the recorded steps of a run
@@ -77,7 +81,7 @@ Snapshots skip .git, .agentreel, node_modules, __pycache__, .venv, secret files 
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usage)
+		fmt.Fprint(os.Stderr, usage())
 		os.Exit(2)
 	}
 	var code int
@@ -105,9 +109,9 @@ func main() {
 	case "version", "-v", "--version":
 		fmt.Println("agentreel", version)
 	case "help", "-h", "--help":
-		fmt.Print(usage)
+		fmt.Print(usage())
 	default:
-		fmt.Fprintf(os.Stderr, "agentreel: unknown command %q\n\n%s", os.Args[1], usage)
+		fmt.Fprintf(os.Stderr, "agentreel: unknown command %q\n\n%s", os.Args[1], usage())
 		code = 2
 	}
 	os.Exit(code)

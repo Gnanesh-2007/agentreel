@@ -1,0 +1,63 @@
+name: release
+
+# Builds downloadable binaries for Windows, macOS and Linux and attaches them to the GitHub
+# release of a version tag. Push a tag (git tag v0.1.2 && git push origin v0.1.2) and this runs.
+# To (re)build an existing tag by hand, use "Run workflow" and enter the tag.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build and upload, e.g. v0.1.2"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run the tests before building anything
+        run: go vet ./... && go test -count=1 ./...
+
+      - name: Build every platform
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          mkdir -p dist
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            GOOS="${target%/*}"; GOARCH="${target#*/}"
+            name="agentreel_${VERSION}_${GOOS}_${GOARCH}"
+            mkdir -p "dist/$name"
+            ext=""; [ "$GOOS" = "windows" ] && ext=".exe"
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath \
+              -ldflags "-s -w -X main.version=$VERSION" -o "dist/$name/agentreel$ext" ./cmd/agentreel
+            cp LICENSE README.md "dist/$name/"
+            if [ "$GOOS" = "windows" ]; then
+              (cd dist && zip -qr "$name.zip" "$name")
+            else
+              tar -C dist -czf "dist/$name.tar.gz" "$name"
+            fi
+            rm -rf "dist/${name:?}"
+          done
+          (cd dist && sha256sum -- * > SHA256SUMS.txt)
+          ls -l dist
+
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "agentreel $TAG" --generate-notes
+          gh release upload "$TAG" dist/* --clobber

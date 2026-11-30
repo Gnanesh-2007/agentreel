@@ -23,14 +23,36 @@ agent fails at step 4, then a fork with a stronger model, with both timelines co
 
 ## Install
 
-Go 1.24 or newer:
+**Download a ready-made binary** (no Go needed): open the
+[latest release](https://github.com/Gnanesh-2007/agentreel/releases/latest) and download the file
+for your system:
+
+| System | File |
+|---|---|
+| Windows (most PCs) | `agentreel_<version>_windows_amd64.zip` |
+| Mac with Apple silicon (M1 and later) | `agentreel_<version>_darwin_arm64.tar.gz` |
+| Mac with an Intel chip | `agentreel_<version>_darwin_amd64.tar.gz` |
+| Linux | `agentreel_<version>_linux_amd64.tar.gz` (or `_arm64`) |
+
+Unzip it and put `agentreel` (`agentreel.exe` on Windows) in a folder that is on your PATH, or run it
+by its full path. Check it works:
+
+```sh
+agentreel version
+```
+
+Checksums are in `SHA256SUMS.txt` on the release page. The Windows build is not code-signed, so
+Windows SmartScreen may warn that the publisher is unknown: choose "More info" and "Run anyway" if
+you trust the download. If you'd rather not, build it yourself below.
+
+**Or build from source** (Go 1.24 or newer):
 
 ```sh
 git clone https://github.com/Gnanesh-2007/agentreel && cd agentreel
 go build -o bin/ ./cmd/...        # bin/agentreel and bin/fakellm
 ```
 
-A single static binary, no runtime dependencies. Once the repo is public you can also run
+Both are a single static binary with no runtime dependencies. You can also run
 `go install github.com/Gnanesh-2007/agentreel/cmd/agentreel@latest`.
 
 ## Use
