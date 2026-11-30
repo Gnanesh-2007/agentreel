@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: go build -o bin/ ./cmd/...
+
+  # The spend-cap kill and Ctrl+C forwarding use process groups on Unix; the unit tests do not
+  # start real processes, so exercise the binary once on each OS.
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go build -o bin/ ./cmd/...
+      - name: record a run against the scripted model, then fork it
+        shell: bash
+        run: |
+          set -e
+          EXE=""; [ "$RUNNER_OS" = "Windows" ] && EXE=".exe"
+          ROOT="$PWD"
+          ./bin/fakellm$EXE -addr 127.0.0.1:9911 -delay 1ms &
+          FAKE=$!
+          sleep 2
+          mkdir -p "$RUNNER_TEMP/ws" && cd "$RUNNER_TEMP/ws"
+          cp "$ROOT/examples/tiny_agent.py" .
+          export OPENAI_BASE_URL=http://127.0.0.1:9911/v1
+          PY=python3; command -v python3 >/dev/null || PY=python
+          "$ROOT/bin/agentreel$EXE" run -- $PY tiny_agent.py
+          "$ROOT/bin/agentreel$EXE" steps
+          "$ROOT/bin/agentreel$EXE" fork -from 3 -yes
+          kill $FAKE || true

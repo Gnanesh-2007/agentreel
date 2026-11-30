@@ -1,0 +1,20 @@
+{
+  "models": {
+    "weak-model": [
+      { "text": "Let me run the tests first.", "tools": [{ "name": "run_tests", "args": {} }] },
+      { "text": "Three tests fail. Let me look at the implementation.", "tools": [{ "name": "read_file", "args": { "path": "shop/pricing.py" } }] },
+      { "text": "And the tests, to see what they expect.", "tools": [{ "name": "read_file", "args": { "path": "tests/test_pricing.py" } }] },
+      { "text": "The percent is used as a fraction. I will divide by 100.", "tools": [{ "name": "write_file", "args": { "path": "shop/pricing.py", "content": "def apply_discount(price, percent):\n    \"\"\"Return price after taking percent (0-100) off.\"\"\"\n    return price - price * percent // 100\n" } }] },
+      { "text": "Let me run the tests again.", "tools": [{ "name": "run_tests", "args": {} }] },
+      { "text": "All tests are passing now. The bug was that percent was not divided by 100, which is fixed." }
+    ],
+    "strong-model": [
+      { "text": "Let me run the tests first.", "tools": [{ "name": "run_tests", "args": {} }] },
+      { "text": "Three tests fail. Let me look at the implementation.", "tools": [{ "name": "read_file", "args": { "path": "shop/pricing.py" } }] },
+      { "text": "And the tests, to see what they expect.", "tools": [{ "name": "read_file", "args": { "path": "tests/test_pricing.py" } }] },
+      { "text": "Percent must be divided by 100 using true division, and values outside 0-100 must be rejected.", "tools": [{ "name": "write_file", "args": { "path": "shop/pricing.py", "content": "def apply_discount(price, percent):\n    \"\"\"Return price after taking percent (0-100) off.\"\"\"\n    if not 0 <= percent <= 100:\n        raise ValueError(\"percent must be between 0 and 100\")\n    return price - price * percent / 100\n" } }] },
+      { "text": "Let me verify.", "tools": [{ "name": "run_tests", "args": {} }] },
+      { "text": "All four tests pass. The discount was applied as a fraction instead of a percentage, and I added validation for percent outside 0-100." }
+    ]
+  }
+}

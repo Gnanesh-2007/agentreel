@@ -1,0 +1,19 @@
+# build output
+/bin/
+*.exe
+
+# agentreel's own data when run inside this repo
+/.agentreel/
+*.agenttrace
+*.agenttrace.partial
+
+# python venvs and caches (the demo)
+.venv/
+__pycache__/
+.pytest_cache/
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

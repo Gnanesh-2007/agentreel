@@ -1,0 +1,20 @@
+{
+  "_note": "APPROXIMATE list prices in USD per million tokens, matched by model-name prefix (longest wins). Prices change and new models appear: verify against your provider's pricing page and override with `agentreel run -prices FILE`. Models that match nothing are charged the conservative fallback so a spend cap can never be bypassed by an unknown model name.",
+  "fallback": { "input_per_mtok": 15, "output_per_mtok": 75 },
+  "models": {
+    "gpt-4o-mini": { "input_per_mtok": 0.15, "output_per_mtok": 0.6 },
+    "gpt-4o": { "input_per_mtok": 2.5, "output_per_mtok": 10 },
+    "gpt-4.1-nano": { "input_per_mtok": 0.1, "output_per_mtok": 0.4 },
+    "gpt-4.1-mini": { "input_per_mtok": 0.4, "output_per_mtok": 1.6 },
+    "gpt-4.1": { "input_per_mtok": 2, "output_per_mtok": 8 },
+    "o3-mini": { "input_per_mtok": 1.1, "output_per_mtok": 4.4 },
+    "o1": { "input_per_mtok": 15, "output_per_mtok": 60 },
+    "claude-3-haiku": { "input_per_mtok": 0.25, "output_per_mtok": 1.25 },
+    "claude-3-5-haiku": { "input_per_mtok": 0.8, "output_per_mtok": 4 },
+    "claude-haiku": { "input_per_mtok": 1, "output_per_mtok": 5 },
+    "claude-3-5-sonnet": { "input_per_mtok": 3, "output_per_mtok": 15 },
+    "claude-3-7-sonnet": { "input_per_mtok": 3, "output_per_mtok": 15 },
+    "claude-sonnet": { "input_per_mtok": 3, "output_per_mtok": 15 },
+    "claude-opus": { "input_per_mtok": 15, "output_per_mtok": 75 }
+  }
+}

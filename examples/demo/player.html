@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentreel demo</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+         background: #0d1117; color: #e6edf3; font: 14px/1.4 system-ui, sans-serif; }
+  .wrap { width: min(1080px, 100%); }
+  h1 { font-size: 16px; font-weight: 600; margin: 0 0 12px; color: #9da7b3; }
+  .term { background: #161b22; border: 1px solid #30363d; border-radius: 10px; overflow: hidden; box-shadow: 0 12px 40px #0008; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #1c2128; border-bottom: 1px solid #30363d; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #484f58; }
+  .bar span.t { margin-left: 8px; font-size: 12px; color: #8b949e; }
+  pre { margin: 0; padding: 16px 18px; height: 560px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+        font: 13px/1.45 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; color: #d6dde5; }
+  .ctrl { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  button { font: inherit; color: #e6edf3; background: #21262d; border: 1px solid #30363d; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover { background: #30363d; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+  input[type=range] { flex: 1; accent-color: #58a6ff; }
+  .time { font-variant-numeric: tabular-nums; color: #8b949e; min-width: 92px; text-align: right; }
+  .c30{color:#6e7681}.c31{color:#ff7b72}.c32{color:#7ee787}.c33{color:#e3b341}.c34{color:#79c0ff}.c35{color:#d2a8ff}.c36{color:#56d4dd}.c37{color:#e6edf3}.c90{color:#6e7681}
+  .b{font-weight:700}
+  .hint { color: #8b949e; font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>agentreel: rewind an AI agent to the step where it went wrong, fix it, replay the rest for free</h1>
+  <div class="term">
+    <div class="bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="t">terminal</span></div>
+    <pre id="screen" role="log" aria-label="Terminal recording"></pre>
+  </div>
+  <div class="ctrl">
+    <button id="play" type="button">Pause</button>
+    <button id="restart" type="button">Restart</button>
+    <button id="speed" type="button" aria-label="Playback speed">1x</button>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
+    <span class="time" id="time">0:00 / 0:00</span>
+  </div>
+  <p class="hint">A recording of real commands. The agent, proxy, snapshots, file edits and test runs are real; the model's answers are scripted so the run is free and repeatable.</p>
+</div>
+<script>
+const CAST = "__CAST__";
+const lines = CAST.split("\n").filter(Boolean);
+const events = lines.slice(1).map(l => JSON.parse(l)).filter(e => e[1] === "o");
+const total = events.length ? events[events.length - 1][0] + 1.5 : 1;
+
+const screen = document.getElementById("screen");
+const playBtn = document.getElementById("play");
+const seek = document.getElementById("seek");
+const timeEl = document.getElementById("time");
+const speedBtn = document.getElementById("speed");
+
+let shown = 0;          // how many events are on screen
+let pos = 0;            // playback position in seconds
+let playing = true;
+let speed = 1;
+let last = performance.now();
+let style = { fg: null, bold: false };
+
+function span() {
+  const s = document.createElement("span");
+  if (style.fg !== null) s.className = "c" + style.fg + (style.bold ? " b" : "");
+  else if (style.bold) s.className = "b";
+  return s;
+}
+function write(text) {
+  // Minimal ANSI: SGR colours and bold. Everything else in the recording is plain text.
+  const re = /\u001b\[([0-9;]*)m/g;
+  let i = 0, m;
+  const out = (chunk) => {
+    chunk = chunk.replace(/\r/g, "");
+    if (!chunk) return;
+    const s = span(); s.textContent = chunk; screen.appendChild(s);
+  };
+  while ((m = re.exec(text))) {
+    out(text.slice(i, m.index));
+    for (const code of (m[1] || "0").split(";").map(Number)) {
+      if (code === 0) style = { fg: null, bold: false };
+      else if (code === 1) style.bold = true;
+      else if ((code >= 30 && code <= 37) || code === 90) style.fg = code;
+    }
+    i = re.lastIndex;
+  }
+  out(text.slice(i));
+}
+function renderTo(t) {
+  screen.textContent = ""; style = { fg: null, bold: false }; shown = 0;
+  while (shown < events.length && events[shown][0] <= t) write(events[shown++][2]);
+  screen.scrollTop = screen.scrollHeight;
+}
+function fmt(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function updateUi() {
+  seek.value = Math.round(pos / total * 1000);
+  timeEl.textContent = fmt(pos) + " / " + fmt(total);
+  playBtn.textContent = playing ? "Pause" : (pos >= total ? "Replay" : "Play");
+}
+function tick(now) {
+  if (playing) {
+    pos = Math.min(total, pos + (now - last) / 1000 * speed);
+    let wrote = false;
+    while (shown < events.length && events[shown][0] <= pos) { write(events[shown++][2]); wrote = true; }
+    if (wrote) screen.scrollTop = screen.scrollHeight;
+    if (pos >= total) playing = false;
+    updateUi();
+  }
+  last = now;
+  requestAnimationFrame(tick);
+}
+playBtn.onclick = () => { if (pos >= total) { pos = 0; renderTo(0); } playing = !playing; updateUi(); };
+document.getElementById("restart").onclick = () => { pos = 0; renderTo(0); playing = true; updateUi(); };
+speedBtn.onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : 1; speedBtn.textContent = speed + "x"; };
+seek.oninput = () => { pos = seek.value / 1000 * total; renderTo(pos); updateUi(); };
+updateUi();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

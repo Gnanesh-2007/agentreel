@@ -1,0 +1,8 @@
+{
+  "_note": "Demo prices (USD per million tokens) for the two scripted models. Not real prices.",
+  "fallback": { "input_per_mtok": 15, "output_per_mtok": 75 },
+  "models": {
+    "weak-model": { "input_per_mtok": 0.15, "output_per_mtok": 0.6 },
+    "strong-model": { "input_per_mtok": 15, "output_per_mtok": 75 }
+  }
+}
