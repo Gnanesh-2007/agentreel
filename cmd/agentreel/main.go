@@ -81,6 +81,10 @@ Snapshots skip .git, .agentreel, node_modules, __pycache__, .venv, secret files 
 
 func main() {
 	if len(os.Args) < 2 {
+		if launchedFromExplorer() {
+			showDoubleClickHelp()
+			os.Exit(0)
+		}
 		fmt.Fprint(os.Stderr, usage())
 		os.Exit(2)
 	}

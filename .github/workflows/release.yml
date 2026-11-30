@@ -46,7 +46,9 @@ jobs:
               -ldflags "-s -w -X main.version=$VERSION" -o "dist/$name/agentreel$ext" ./cmd/agentreel
             cp LICENSE README.md "dist/$name/"
             if [ "$GOOS" = "windows" ]; then
-              (cd dist && zip -qr "$name.zip" "$name")
+              # Flat zip: agentreel.exe is at the top level, so Windows' "Extract All" does not
+              # nest a second folder around it.
+              (cd "dist/$name" && zip -qr "../$name.zip" .)
             else
               tar -C dist -czf "dist/$name.tar.gz" "$name"
             fi
