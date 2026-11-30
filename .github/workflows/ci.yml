@@ -34,6 +34,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: go build -o bin/ ./cmd/...
       - name: record a run against the scripted model, then fork it
         shell: bash
@@ -47,8 +50,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ws" && cd "$RUNNER_TEMP/ws"
           cp "$ROOT/examples/tiny_agent.py" .
           export OPENAI_BASE_URL=http://127.0.0.1:9911/v1
-          PY=python3; command -v python3 >/dev/null || PY=python
-          "$ROOT/bin/agentreel$EXE" run -- $PY tiny_agent.py
+          # setup-python puts `python` on PATH everywhere (on Windows `python3` can be a Store stub).
+          "$ROOT/bin/agentreel$EXE" run -- python tiny_agent.py
           "$ROOT/bin/agentreel$EXE" steps
           "$ROOT/bin/agentreel$EXE" fork -from 3 -yes
           kill $FAKE || true

@@ -114,14 +114,14 @@ Details and the reasoning behind each decision: [docs/design.md](docs/design.md)
 ## Status and limits
 
 Verified: unit and integration tests (`go test -race ./...`), an end-to-end run with a real
-OpenAI-SDK agent against a scripted model, and a Windows machine. CI is set up for Linux, macOS and
-Windows but has not run yet.
+OpenAI-SDK agent against a scripted model, on Windows and on Linux (Ubuntu under WSL, including the
+spend-cap kill of a whole process tree). CI runs on Linux, macOS and Windows.
 
 **Not verified**
 
 * A run against live OpenAI or Anthropic APIs (the `/v1/responses` stream format in particular), or
   against a real model's behaviour.
-* The Unix process-group paths (spend-cap kill, Ctrl+C forwarding). They compile on Linux and macOS.
+* macOS (it compiles and CI runs it, but nobody has used it there), and Ctrl+C forwarding on Unix.
 * Agents that ignore the base-URL environment variables or hard-code an endpoint are not captured;
   `run` tells you when it saw no LLM calls.
 

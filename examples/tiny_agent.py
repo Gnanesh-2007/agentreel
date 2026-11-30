@@ -27,8 +27,10 @@ def chat(messages, stream):
         for raw in resp:
             line = raw.decode().strip()
             if line.startswith("data:") and "[DONE]" not in line:
-                delta = json.loads(line[5:])["choices"][0]["delta"]
-                text += delta.get("content", "")
+                chunk = json.loads(line[5:])
+                if not chunk["choices"]:  # the final usage-only chunk of a stream has no choices
+                    continue
+                text += chunk["choices"][0]["delta"].get("content") or ""
         return text.strip()
 
 
