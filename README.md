@@ -55,7 +55,51 @@ go build -o bin/ ./cmd/...        # bin/agentreel and bin/fakellm
 Both are a single static binary with no runtime dependencies. You can also run
 `go install github.com/Gnanesh-2007/agentreel/cmd/agentreel@latest`.
 
-## Use
+## Quick start: the five commands
+
+**The one habit:** put `agentreel run --` in front of whatever you normally type to start your agent.
+The other commands look at the recording afterward. Say your agent starts with `python my_agent.py`
+and it fails partway through:
+
+```sh
+# 1. Run it through agentreel. This records every step.
+agentreel run -- python my_agent.py
+
+# 2. See what happened, one row per AI call, with cost and files changed.
+agentreel steps
+
+# 3. See what one step did to your files (step 5 here).
+agentreel diff 5
+
+# 4. Rewind to step 5 and try again with another model.
+#    Steps 1-4 replay from the recording: instant and free. Step 5 onward runs live.
+agentreel fork -from 5 -model some-other-model -yes
+
+# 5. Compare the two attempts (fork prints this exact line for you to copy).
+agentreel compare <first-run-id> <second-run-id>
+```
+
+Handy extras:
+
+| You want to... | Command |
+|---|---|
+| Stop the agent if it spends more than $1 | add `-max-cost 1` to command 1 |
+| Undo the agent's file changes, back to before step 5 | `agentreel restore 5 -yes` |
+| Share a failure as one file | `agentreel export -o bug.agenttrace` |
+| Replay someone's shared file | `agentreel fork bug.agenttrace -from 5 -workspace C:\some\empty\folder -yes` |
+| List your recorded runs | `agentreel runs` |
+| See every command and option | `agentreel help` |
+
+Never used it? Try the tiny two-question agent in [`examples/hello`](examples/hello/hello.py): run it
+plain (`python hello.py`), then through agentreel (`agentreel run -- python hello.py`), then
+`agentreel steps` and `agentreel fork -from 2 -yes`. It needs `pip install anthropic` and an
+`ANTHROPIC_API_KEY` in your environment; the fork replays question 1 for free.
+
+> Heads-up: before replaying, `fork` puts the folder back to how it was when the run started, so files
+> you added since then (for example a notes file) are removed. It saves your current state first and
+> prints the command to undo it.
+
+## More examples
 
 ```sh
 # 1. record: run your agent through agentreel
