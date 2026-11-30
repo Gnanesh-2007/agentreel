@@ -12,9 +12,10 @@ system prompt, edited prompt or an injected tool error. Then compare the two tim
 It needs no code changes in your agent. It works by pointing `OPENAI_BASE_URL` /
 `ANTHROPIC_BASE_URL` at a local proxy for the duration of one command.
 
-> **Status: early (v0.1.0).** Built and tested end to end against a scripted model with a real
-> OpenAI-SDK agent. It has **not** yet been run against live OpenAI or Anthropic APIs. See
-> [what is and isn't verified](#status-and-limits) before you rely on it.
+> **Status: early.** Tested end to end against a scripted model, and once against the live
+> Anthropic API (Claude, streaming with parallel tool calls: record, replay and fork). It has **not**
+> yet been run against the live OpenAI API. See [what is and isn't verified](#status-and-limits)
+> before you rely on it.
 
 Open [`docs/demo.html`](docs/demo.html) in a browser for a recorded run (agent fails at step 4,
 fork with a stronger model, both timelines compared). Re-create it with
@@ -115,12 +116,14 @@ Details and the reasoning behind each decision: [docs/design.md](docs/design.md)
 
 Verified: unit and integration tests (`go test -race ./...`), an end-to-end run with a real
 OpenAI-SDK agent against a scripted model, on Windows and on Linux (Ubuntu under WSL, including the
-spend-cap kill of a whole process tree). CI runs on Linux, macOS and Windows.
+spend-cap kill of a whole process tree), and one run of the Claude demo agent against the live
+Anthropic Messages API (4 streamed steps with parallel tool calls, then a fork that replayed the
+recorded first step and went live from the second). CI runs on Linux, macOS and Windows.
 
 **Not verified**
 
-* A run against live OpenAI or Anthropic APIs (the `/v1/responses` stream format in particular), or
-  against a real model's behaviour.
+* A run against the live OpenAI API (the `/v1/responses` stream format in particular). The Anthropic
+  check was a single small run, not a broad test of real model behaviour.
 * macOS (it compiles and CI runs it, but nobody has used it there), and Ctrl+C forwarding on Unix.
 * Agents that ignore the base-URL environment variables or hard-code an endpoint are not captured;
   `run` tells you when it saw no LLM calls.

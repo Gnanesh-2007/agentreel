@@ -151,7 +151,11 @@ func cmdFork(args []string) int {
 	if len(plan.Withheld) > 0 {
 		fmt.Printf("     note: %d file(s) were left out of the bundle because they contained secrets and stay as they are here\n", len(plan.Withheld))
 	}
-	fmt.Printf("  2. re-run the command; steps 1-%d are answered from the recording (no API calls, no cost)\n", *from-1)
+	if *from == 2 {
+		fmt.Printf("  2. re-run the command; step 1 is answered from the recording (no API calls, no cost)\n")
+	} else {
+		fmt.Printf("  2. re-run the command; steps 1-%d are answered from the recording (no API calls, no cost)\n", *from-1)
+	}
 	fmt.Printf("     (the agent's own tools re-execute for real)\n")
 	if d := ov.Describe(true); d != "" {
 		fmt.Printf("  3. step %d goes live with: %s\n", *from, d)

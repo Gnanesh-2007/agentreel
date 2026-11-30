@@ -47,4 +47,6 @@ agentreel fork -from 2 -yes
 * Run `fork` in a window with **the same environment as the `run`** (same `AGENT_MODEL`, same
   variables). The model name is part of each request, so a different one stops the replay with
   "step 1 no longer matches the recording at $.model". That is the check working, not a bug.
-* Not yet verified against the live API: this has only been run against the scripted model.
+* Verified once against the live API (Claude Haiku, 4 steps, about a cent): `run`, `steps` and
+  `fork -from 2` all worked, with the first step replayed from the recording. One run is not a
+  broad test; tell us if you hit a problem.
