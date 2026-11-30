@@ -136,3 +136,103 @@ func TestStreamedToolCallsArriveInPiecesLikeARealAPI(t *testing.T) {
 		t.Errorf("ReplyText = %q", got)
 	}
 }
+
+func postAnthropic(t *testing.T, srv *httptest.Server, body string) (int, string) {
+	t.Helper()
+	resp, err := http.Post(srv.URL+"/v1/messages", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
+func TestAnthropicScenarioToolUse(t *testing.T) {
+	srv := httptest.NewServer((&fakellm.Server{Scenario: scenario()}).Handler())
+	defer srv.Close()
+
+	_, body := postAnthropic(t, srv, `{"model":"weak","max_tokens":10,"messages":[{"role":"user","content":"go"}]}`)
+	var out struct {
+		StopReason string `json:"stop_reason"`
+		Content    []struct {
+			Type  string         `json:"type"`
+			Text  string         `json:"text"`
+			ID    string         `json:"id"`
+			Name  string         `json:"name"`
+			Input map[string]any `json:"input"`
+		}
+	}
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatalf("%v: %s", err, body)
+	}
+	if out.StopReason != "tool_use" || len(out.Content) != 2 || out.Content[0].Type != "text" ||
+		out.Content[1].Type != "tool_use" || out.Content[1].Name != "read_file" || out.Content[1].ID == "" ||
+		out.Content[1].Input["path"] != "some/longer/dir/file_name.py" {
+		t.Errorf("non-streamed tool use: %+v", out)
+	}
+	if got := provider.ReplyText([]byte(body), false); got != "look first  [read_file]" && got != "look first [read_file]" {
+		t.Errorf("ReplyText = %q", got)
+	}
+
+	// Turn 2 is answered once the history holds an assistant turn, and has no tool call.
+	_, body = postAnthropic(t, srv, `{"model":"weak","messages":[{"role":"user","content":"go"},{"role":"assistant","content":[{"type":"text","text":"x"}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"r"}]}]}`)
+	if !strings.Contains(body, `"end_turn"`) || strings.Contains(body, "tool_use") {
+		t.Errorf("turn 2: %s", body)
+	}
+
+	status, errBody := postAnthropic(t, srv, `{"model":"nobody","messages":[]}`)
+	if status != 404 || !strings.Contains(errBody, "not_found_error") {
+		t.Errorf("unknown model: %d %s", status, errBody)
+	}
+}
+
+func TestAnthropicStreamedToolUseLikeTheRealAPI(t *testing.T) {
+	srv := httptest.NewServer((&fakellm.Server{Scenario: scenario()}).Handler())
+	defer srv.Close()
+	_, body := postAnthropic(t, srv, `{"model":"weak","stream":true,"messages":[{"role":"user","content":"go"}]}`)
+
+	var events []string
+	var json string
+	var toolStarts int
+	for _, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(line, "event: ") {
+			events = append(events, strings.TrimPrefix(line, "event: "))
+		}
+		if strings.Contains(line, `"input_json_delta"`) {
+			var d struct {
+				Delta struct {
+					PartialJSON string `json:"partial_json"`
+				} `json:"delta"`
+			}
+			if err := jsonUnmarshal(line[6:], &d); err != nil {
+				t.Fatal(err)
+			}
+			json += d.Delta.PartialJSON
+		}
+		if strings.Contains(line, `"type":"tool_use"`) && strings.Contains(line, "content_block_start") {
+			toolStarts++
+		}
+	}
+	if events[0] != "message_start" || events[len(events)-1] != "message_stop" || toolStarts != 1 {
+		t.Errorf("event order: %v (tool starts %d)", events, toolStarts)
+	}
+	if json != `{"path":"some/longer/dir/file_name.py"}` {
+		t.Errorf("reassembled input = %q", json)
+	}
+	if strings.Count(body, "input_json_delta") < 2 {
+		t.Error("tool input should arrive in several pieces")
+	}
+	if !strings.Contains(body, `"stop_reason":"tool_use"`) {
+		t.Error("message_delta must carry stop_reason tool_use")
+	}
+	u := provider.Extract([]byte(`{"model":"weak"}`), []byte(body), true)
+	if u.Input == 0 || u.Output == 0 || u.Model != "weak" {
+		t.Errorf("usage from an Anthropic tool-use stream: %+v", u)
+	}
+	if got := provider.ReplyText([]byte(body), true); !strings.Contains(got, "look first") || !strings.Contains(got, "[read_file]") {
+		t.Errorf("ReplyText = %q", got)
+	}
+}
+
+func jsonUnmarshal(s string, v any) error { return json.Unmarshal([]byte(s), v) }

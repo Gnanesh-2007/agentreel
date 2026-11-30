@@ -135,6 +135,8 @@ spend-cap kill of a whole process tree). CI runs on Linux, macOS and Windows.
 * Replay needs the agent to be deterministic given the recorded responses. Volatile text in tool
   output that agentreel doesn't know about will stop a replay with "no longer matches the recording";
   add a regex for it to `.agentreel/normalize.txt` (one per line), or use `-on-diverge live`.
+  Run `fork` with the same environment as the original `run`: the model name and other settings
+  your agent sends are part of each request, so changing them is reported as a divergence.
 * Only LLM traffic is proxied: other HTTP calls are not recorded, replayed or scanned, and
   commands like `rm -rf` are not intercepted. Recorded *responses* are not redacted, so a model that
   echoes a secret would store it. Exports scan for this and refuse unless `-allow-redacted`.

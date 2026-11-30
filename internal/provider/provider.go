@@ -147,7 +147,13 @@ type textEnvelope struct {
 	Content []struct {
 		Type string `json:"type"`
 		Text string `json:"text"`
+		Name string `json:"name"`
 	} `json:"content"`
+	// Anthropic streams a tool call as content_block_start with the tool's name.
+	ContentBlock struct {
+		Type string `json:"type"`
+		Name string `json:"name"`
+	} `json:"content_block"`
 	Delta struct {
 		Text string `json:"text"`
 	} `json:"delta"`
@@ -171,9 +177,15 @@ func ReplyText(respBody []byte, streamed bool) string {
 			}
 		}
 		for _, c := range e.Content {
-			if c.Type == "text" {
+			switch c.Type {
+			case "text":
 				sb.WriteString(c.Text)
+			case "tool_use":
+				sb.WriteString(" [" + c.Name + "]")
 			}
+		}
+		if e.ContentBlock.Type == "tool_use" {
+			sb.WriteString(" [" + e.ContentBlock.Name + "]")
 		}
 		sb.WriteString(e.Delta.Text)
 	}

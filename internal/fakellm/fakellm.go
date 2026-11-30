@@ -237,17 +237,39 @@ func (s *Server) anthropicMessages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	text, n := s.nextReply()
-	in, out := 10*len(b.Messages), len(words(text))
+	rep, n, known := s.pick(b)
+	if !known {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		fmt.Fprintf(w, `{"type":"error","error":{"type":"not_found_error","message":"the scenario has no model %q"}}`, b.Model)
+		return
+	}
+	in := 10 * len(b.Messages)
+	out := len(words(rep.text)) + 6*len(rep.tools)
 	id := fmt.Sprintf("msg_fake_%d", n)
+	stop := "end_turn"
+	if len(rep.tools) > 0 {
+		stop = "tool_use"
+	}
+	toolID := func(i int) string { return fmt.Sprintf("toolu_fake_%d_%d", n, i) }
 
 	if !b.Stream {
+		var content []any
+		if rep.text != "" {
+			content = append(content, map[string]any{"type": "text", "text": rep.text})
+		}
+		for i, t := range rep.tools {
+			args := t.Args
+			if args == nil {
+				args = map[string]any{}
+			}
+			content = append(content, map[string]any{"type": "tool_use", "id": toolID(i), "name": t.Name, "input": args})
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"id": id, "type": "message", "role": "assistant", "model": b.Model,
-			"content":     []any{map[string]any{"type": "text", "text": text}},
-			"stop_reason": "end_turn",
-			"usage":       map[string]any{"input_tokens": in, "output_tokens": out},
+			"content": content, "stop_reason": stop,
+			"usage": map[string]any{"input_tokens": in, "output_tokens": out},
 		})
 		return
 	}
@@ -256,15 +278,36 @@ func (s *Server) anthropicMessages(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	s.sse(w, "message_start", map[string]any{"type": "message_start", "message": map[string]any{
 		"id": id, "type": "message", "role": "assistant", "model": b.Model, "content": []any{},
-		"usage": map[string]any{"input_tokens": in, "output_tokens": 1}}})
-	s.sse(w, "content_block_start", map[string]any{"type": "content_block_start", "index": 0,
-		"content_block": map[string]any{"type": "text", "text": ""}})
-	for _, word := range words(text) {
-		s.sse(w, "content_block_delta", map[string]any{"type": "content_block_delta", "index": 0,
-			"delta": map[string]any{"type": "text_delta", "text": word + " "}})
+		"stop_reason": nil, "usage": map[string]any{"input_tokens": in, "output_tokens": 1}}})
+	index := 0
+	if rep.text != "" {
+		s.sse(w, "content_block_start", map[string]any{"type": "content_block_start", "index": index,
+			"content_block": map[string]any{"type": "text", "text": ""}})
+		for _, word := range words(rep.text) {
+			s.sse(w, "content_block_delta", map[string]any{"type": "content_block_delta", "index": index,
+				"delta": map[string]any{"type": "text_delta", "text": word + " "}})
+		}
+		s.sse(w, "content_block_stop", map[string]any{"type": "content_block_stop", "index": index})
+		index++
 	}
-	s.sse(w, "content_block_stop", map[string]any{"type": "content_block_stop", "index": 0})
+	for i, t := range rep.tools {
+		// The way the real API streams a tool call: an empty input first, then the JSON in pieces.
+		s.sse(w, "content_block_start", map[string]any{"type": "content_block_start", "index": index,
+			"content_block": map[string]any{"type": "tool_use", "id": toolID(i), "name": t.Name, "input": map[string]any{}}})
+		args, _ := json.Marshal(t.Args)
+		if t.Args == nil {
+			args = []byte("{}")
+		}
+		for rest := string(args); rest != ""; {
+			k := min(24, len(rest))
+			s.sse(w, "content_block_delta", map[string]any{"type": "content_block_delta", "index": index,
+				"delta": map[string]any{"type": "input_json_delta", "partial_json": rest[:k]}})
+			rest = rest[k:]
+		}
+		s.sse(w, "content_block_stop", map[string]any{"type": "content_block_stop", "index": index})
+		index++
+	}
 	s.sse(w, "message_delta", map[string]any{"type": "message_delta",
-		"delta": map[string]any{"stop_reason": "end_turn"}, "usage": map[string]any{"output_tokens": out}})
+		"delta": map[string]any{"stop_reason": stop, "stop_sequence": nil}, "usage": map[string]any{"output_tokens": out}})
 	s.sse(w, "message_stop", map[string]any{"type": "message_stop"})
 }
