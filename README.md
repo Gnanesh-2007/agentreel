@@ -17,8 +17,8 @@ It needs no code changes in your agent. It works by pointing `OPENAI_BASE_URL` /
 > yet been run against the live OpenAI API. See [what is and isn't verified](#status-and-limits)
 > before you rely on it.
 
-Open [`docs/demo.html`](docs/demo.html) in a browser for a recorded run (agent fails at step 4,
-fork with a stronger model, both timelines compared). Re-create it with
+**[Watch the demo](https://gnanesh-2007.github.io/agentreel/demo.html)**: a recorded run where the
+agent fails at step 4, then a fork with a stronger model, with both timelines compared. Re-create it with
 `powershell -File examples/demo/demo.ps1 -Record`; see [examples/demo](examples/demo/README.md).
 
 ## Install
